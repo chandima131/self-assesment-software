@@ -1,0 +1,9 @@
+# Never put secrets or local data in the image
+.env
+*.db
+*.db.old*
+.venv/
+__pycache__/
+*.pyc
+tests/
+scripts/

@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sa-tracker",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // No extra per-version preview addresses: only the main (protected) address serves the app
+  "preview_urls": false,
+
+  // The Next.js static build (frontend/out); /api/* goes to the Worker instead
+  "assets": {
+    "directory": "../frontend/out",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // The FastAPI backend, built from backend/Dockerfile
+  "containers": [
+    {
+      "class_name": "Backend",
+      "image": "../backend/Dockerfile",
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "BACKEND", "class_name": "Backend" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Backend"] }],
+
+  "vars": {
+    "SA_AI_MODEL": "claude-haiku-5-5"
+  },
+  "observability": { "enabled": true }
+}

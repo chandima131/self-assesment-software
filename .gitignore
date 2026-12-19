@@ -9,3 +9,5 @@ next-env.d.ts
 demo-statements/
 .env
 *.db.old*
+out/
+.wrangler/

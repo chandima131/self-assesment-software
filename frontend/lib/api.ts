@@ -31,8 +31,10 @@ export type Summary = {
   money_in: CategoryTotal[]; money_out: CategoryTotal[];
 };
 
-export const BACKEND_DOWN =
-  `Can't reach the backend at ${API}. Start it with start-backend.bat and keep that window open, then refresh this page.`;
+export const BACKEND_DOWN = API.startsWith("/")
+  // Hosted on Cloudflare: the backend container may still be starting up
+  ? "Can't reach the backend right now. It may be starting up: wait a few seconds, then refresh this page."
+  : `Can't reach the backend at ${API}. Start it with start-backend.bat and keep that window open, then refresh this page.`;
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;

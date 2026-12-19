@@ -1,0 +1,16 @@
+{
+  "name": "sa-tracker-cloudflare",
+  "private": true,
+  "scripts": {
+    "build:frontend": "npm --prefix ../frontend ci && npm --prefix ../frontend run build",
+    "deploy": "npm run build:frontend && wrangler deploy",
+    "dev": "npm run build:frontend && wrangler dev"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "^0.3.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "wrangler": "^4.176.0"
+  }
+}
