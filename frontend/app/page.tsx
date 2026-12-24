@@ -180,10 +180,13 @@ function UploadCard({ accountId, onDone, aiOn }: { accountId: string; onDone: ()
     const list = Array.from(files);
     if (!list.length) return;
     const out: typeof results = [];
+    let added = 0;
     for (const [i, f] of list.entries()) {
       setProgress({ done: i, total: list.length, name: f.name });
       try {
-        const r = await api.upload(accountId, f);
+        // AI runs once for all files below, not once per file
+        const r = await api.upload(accountId, f, false);
+        added += r.rows_added;
         const parts = [`${r.rows_added} added`];
         if (r.rows_duplicate) parts.push(`${r.rows_duplicate} already imported`);
         if (r.errors.length) parts.push(`${r.errors.length} rows unreadable`);
@@ -191,6 +194,10 @@ function UploadCard({ accountId, onDone, aiOn }: { accountId: string; onDone: ()
       } catch (e) {
         out.push({ name: f.name, ok: false, text: e instanceof Error ? e.message : String(e) });
       }
+    }
+    if (aiOn && added > 0) {
+      setProgress({ done: list.length, total: list.length, name: "Categorising new transactions with AI" });
+      try { await api.categorise(accountId, true, false); } catch { /* rows stay in review; the AI button can retry */ }
     }
     setProgress({ done: list.length, total: list.length, name: "Updating totals" });
     setResults(out);
@@ -202,7 +209,7 @@ function UploadCard({ accountId, onDone, aiOn }: { accountId: string; onDone: ()
       {progress && (
         <Loader
           title={progress.total > 1 ? `Uploading statement ${Math.min(progress.done + 1, progress.total)} of ${progress.total}` : "Uploading statement"}
-          detail={progress.done < progress.total ? `${progress.name}: reading transactions and categorising them${aiOn ? " with AI" : ""}` : progress.name}
+          detail={progress.done < progress.total ? `${progress.name}: reading transactions` : progress.name}
           percent={Math.round((progress.done / progress.total) * 100)}
           hint={aiOn ? "AI categorisation can take up to a minute for a large statement." : undefined}
         />
@@ -233,7 +240,7 @@ function UploadCard({ accountId, onDone, aiOn }: { accountId: string; onDone: ()
         </ul>
       )}
       <p className="small muted" style={{ marginBottom: 0 }}>
-        Monzo PDFs and CSV exports from most UK banks. Uploading the same statement twice will not double count.
+        PDF statements and CSV exports from most UK banks. Uploading the same statement twice will not double count.
       </p>
     </div>
   );

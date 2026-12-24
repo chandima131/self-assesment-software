@@ -17,6 +17,7 @@ from . import ai, rules
 from .taxonomy import BY_CODE, get, review_code
 
 AI_MIN_CONFIDENCE = 0.6
+AI_UNSURE = "AI unsure"
 
 
 def direction_of(tx: Transaction) -> str:
@@ -44,8 +45,12 @@ def _own_account_rule(tx: Transaction, owner_variants: list[str]) -> str | None:
     return None
 
 
-def categorise_account(session: Session, account: Account, use_ai: bool = True, recheck_all: bool = False) -> dict:
-    """Categorise every transaction that a user has not set by hand."""
+def categorise_account(session: Session, account: Account, use_ai: bool = True, recheck_all: bool = False,
+                       retry_unsure: bool = True) -> dict:
+    """Categorise every transaction that a user has not set by hand.
+
+    retry_unsure=False: rows the AI already looked at and left in review keep that
+    verdict and are not sent to the AI again."""
     txs = session.scalars(select(Transaction).where(Transaction.account_id == account.id)).all()
     learned = {r.merchant_key: r for r in session.scalars(select(UserRule).where(UserRule.account_id == account.id))}
     owners = rules.owner_name_variants(account.owner_name) if account.owner_name else []
@@ -76,6 +81,10 @@ def categorise_account(session: Session, account: Account, use_ai: bool = True, 
             _set(tx, rule.category, "rule", rule.reason, subcategory=rule.subcategory)
             counts["rule"] += 1
             continue
+        if (not retry_unsure and not recheck_all and tx.category_source == "review"
+                and (tx.category_reason or "").startswith(AI_UNSURE)):
+            counts["review"] += 1  # keep the AI's earlier note and subcategory
+            continue
         _set(tx, review_code(d), "review", "No rule matched this description")
         pending_ai.append(tx)
 
@@ -99,7 +108,7 @@ def categorise_account(session: Session, account: Account, use_ai: bool = True, 
                 del by_id[s.id]
             else:
                 # Keep it in review but show what the AI thought and group it sensibly
-                tx.category_reason = f"AI unsure ({get(s.category).label}): {s.reason}"
+                tx.category_reason = f"{AI_UNSURE} ({get(s.category).label}): {s.reason}"
                 tx.category_confidence = s.confidence
                 tx.subcategory = s.subcategory or None
         counts["review"] += len(by_id)

@@ -25,3 +25,38 @@ def test_reconcile_flags_misread_rows(tmp_path):
     txs = list(r.transactions)
     txs[2] = replace(txs[2], amount=Decimal("-61.10"))
     assert reconcile(txs)
+
+
+def test_split_columns_pdf(tmp_path):
+    from tests.make_bank_pdfs import make_split_columns_pdf
+
+    r = parse_pdf(make_split_columns_pdf(tmp_path / "b.pdf").read_bytes())
+    assert r.warnings == []
+    got = [(t.date.isoformat(), t.description, t.amount) for t in r.transactions]
+    assert got == [
+        ("2025-04-02", "DD BRITISH GAS", Decimal("-45.10")),
+        ("2025-04-02", "VIS TESCO STORES 1234 LONDON", Decimal("-12.40")),
+        ("2025-04-05", "CR ACME LTD INVOICE 1001", Decimal("1200.00")),
+        ("2025-04-09", "SO RENT", Decimal("-800.00")),
+    ]
+    assert r.opening_balance == Decimal("500.00")
+    assert r.period_start.isoformat() == "2025-04-01" and r.period_end.isoformat() == "2025-04-30"
+
+
+def test_money_in_out_pdf_newest_first(tmp_path):
+    from tests.make_bank_pdfs import make_money_in_out_pdf
+
+    r = parse_pdf(make_money_in_out_pdf(tmp_path / "s.pdf").read_bytes())
+    assert r.warnings == []
+    assert [t.amount for t in r.transactions] == [Decimal("-3.20"), Decimal("250.00"), Decimal("-100.00")]
+    assert r.transactions[0].description == "CARD PAYMENT TO COFFEE CO ON 19-05-2025"
+    assert r.opening_balance == Decimal("150.00") and r.closing_balance == Decimal("296.80")
+
+
+def test_single_amount_column_signs_from_balance(tmp_path):
+    from tests.make_bank_pdfs import make_single_amount_pdf
+
+    r = parse_pdf(make_single_amount_pdf(tmp_path / "n.pdf").read_bytes())
+    assert [t.amount for t in r.transactions] == [Decimal("2000.00"), Decimal("-25.99"), Decimal("-14.01")]
+    assert r.transactions[0].date.isoformat() == "2025-06-03"
+    assert r.warnings == []

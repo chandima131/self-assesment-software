@@ -20,6 +20,8 @@
     {
       "class_name": "Backend",
       "image": "../backend/Dockerfile",
+      // The default "lite" size (1/16 vCPU, 256 MiB) makes PDF parsing very slow
+      "instance_type": "standard-1",
       "max_instances": 1
     }
   ],

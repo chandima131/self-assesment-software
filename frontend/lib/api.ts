@@ -61,17 +61,17 @@ export const api = {
   createAccount: (name: string, owner_name?: string) => call<Account>("/accounts", json("POST", { name, owner_name: owner_name || null })),
   updateAccount: (id: string, patch: Partial<Account>) => call<Account>(`/accounts/${id}`, json("PATCH", patch)),
   categories: () => call<Category[]>("/categories"),
-  upload: (id: string, file: File) => {
+  upload: (id: string, file: File, ai = true) => {
     const fd = new FormData(); fd.append("file", file);
-    return call<ImportResult>(`/accounts/${id}/imports`, { method: "POST", body: fd });
+    return call<ImportResult>(`/accounts/${id}/imports?ai=${ai}`, { method: "POST", body: fd });
   },
   imports: (id: string) => call<ImportResult[]>(`/accounts/${id}/imports`),
   coverage: (id: string, taxYear?: string) => call<Coverage>(`/accounts/${id}/coverage${taxYear ? `?tax_year=${taxYear}` : ""}`),
   summary: (id: string, q: string) => call<Summary>(`/accounts/${id}/summary${q}`),
   transactions: (id: string, q: string) => call<Transaction[]>(`/accounts/${id}/transactions${q}`),
-  categorise: (id: string, useAi: boolean) =>
+  categorise: (id: string, useAi: boolean, retryUnsure = true) =>
     call<{ user: number; learned: number; rule: number; ai: number; review: number; ai_available: boolean }>(
-      `/accounts/${id}/categorise?use_ai=${useAi}`, { method: "POST" }),
+      `/accounts/${id}/categorise?use_ai=${useAi}&retry_unsure=${retryUnsure}`, { method: "POST" }),
   setCategory: (txId: string, category: string, apply_to_similar: boolean) =>
     call<{ transaction: Transaction; similar_updated: number }>(`/transactions/${txId}`, json("PATCH", { category, apply_to_similar })),
 };

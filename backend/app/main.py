@@ -180,17 +180,20 @@ def list_accounts(session: Session = Depends(get_session)):
 
 
 @app.post("/accounts/{account_id}/imports", response_model=ImportOut, status_code=201)
-async def upload_statement(
-    account_id: str, file: UploadFile, session: Session = Depends(get_session)
+def upload_statement(
+    account_id: str, file: UploadFile, ai: bool = True, session: Session = Depends(get_session)
 ):
+    """Pass ai=false to skip AI here, e.g. when uploading several files and then
+    calling /categorise once at the end. Plain def: runs in a worker thread, so
+    parsing and database work don't block other requests."""
     account = _account(session, account_id)
-    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "File too large")
     if not (file.filename or "").lower().endswith((".csv", ".txt", ".pdf")):
         raise HTTPException(415, "Upload a CSV or PDF statement")
     try:
-        return _import_out(import_statement(session, account, file.filename or "statement", data))
+        return _import_out(import_statement(session, account, file.filename or "statement", data, use_ai=ai))
     except UnsupportedFormat as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -290,10 +293,14 @@ class CategoriseOut(BaseModel):
 
 
 @app.post("/accounts/{account_id}/categorise", response_model=CategoriseOut)
-def categorise(account_id: str, use_ai: bool = True, session: Session = Depends(get_session)):
-    """Re-run rules, then ask AI about anything still unplaced (if AI is set up)."""
+def categorise(
+    account_id: str, use_ai: bool = True, retry_unsure: bool = True, session: Session = Depends(get_session)
+):
+    """Re-run rules, then ask AI about anything still unplaced (if AI is set up).
+
+    retry_unsure=false skips rows the AI has already looked at and was unsure about."""
     account = _account(session, account_id)
-    counts = categorise_account(session, account, use_ai=use_ai)
+    counts = categorise_account(session, account, use_ai=use_ai, retry_unsure=retry_unsure)
     return CategoriseOut(**counts, ai_available=ai_available())
 
 

@@ -1,6 +1,9 @@
 """Read transactions from PDF bank statements.
 
-Currently supports Monzo statements (main account plus any savings Pot statements
+Monzo statements have a dedicated parser below; other banks' statements are
+read by the column-based parser in pdf_generic.py.
+
+Monzo support covers statements (main account plus any savings Pot statements
 in the same PDF). Each transaction row has a date at the left and two numbers at
 the right (amount, balance); description text can wrap onto lines above and
 below that row, so free-floating description lines are attached to the nearest
@@ -86,9 +89,11 @@ def parse_pdf(data: bytes) -> ParseResult:
         full_text = "\n".join(ln.text for page in pages for ln in page)
         if not full_text.strip():
             raise UnsupportedFormat("This PDF has no text layer (it may be a scan); scans are not supported yet")
-        if not is_monzo(full_text):
-            raise UnsupportedFormat("Only Monzo PDF statements are supported so far; please upload a CSV export instead")
-        return _parse_monzo(pages)
+        if is_monzo(full_text):
+            return _parse_monzo(pages)
+        from .pdf_generic import parse_generic
+
+        return parse_generic(pages, full_text)
 
 
 def _parse_monzo(pages: list[list[_Line]]) -> ParseResult:

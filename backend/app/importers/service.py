@@ -26,7 +26,9 @@ def parse_statement(filename: str, data: bytes) -> ParseResult:
     return parse_csv(data)
 
 
-def import_statement(session: Session, account: Account, filename: str, data: bytes) -> ImportBatch:
+def import_statement(
+    session: Session, account: Account, filename: str, data: bytes, use_ai: bool = True
+) -> ImportBatch:
     result = parse_statement(filename, data)
 
     seen: Counter = Counter()
@@ -91,5 +93,6 @@ def import_statement(session: Session, account: Account, filename: str, data: by
     from ..categorise.service import categorise_account
     from ..config import AI_ON_IMPORT
 
-    categorise_account(session, account, use_ai=AI_ON_IMPORT)
+    # Rows the AI was already unsure about aren't sent again on every upload
+    categorise_account(session, account, use_ai=use_ai and AI_ON_IMPORT, retry_unsure=False)
     return batch
